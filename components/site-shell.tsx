@@ -1,6 +1,7 @@
 import SiteHeader from "@/components/site-header";
 import SiteMain from "@/components/site-main";
 import SiteFooter from "@/components/site-footer";
+import WhatsAppFab from "@/components/whatsapp-fab";
 import { getSiteSettings, getServices } from "@/lib/cms";
 import {
   aboutLinks as fallbackAboutLinks,
@@ -124,6 +125,7 @@ export default async function SiteShell({
         youtubeUrl={props.youtubeUrl}
         instagramUrl={props.instagramUrl}
       />
+      <WhatsAppFab href={props.footerWhatsapp} />
     </>
   );
 }
