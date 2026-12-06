@@ -1,18 +1,5 @@
-import {
-  addDoc,
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  orderBy,
-  query,
-  serverTimestamp,
-  where,
-  type DocumentData,
-} from "firebase/firestore";
 import { unstable_noStore as noStore } from "next/cache";
-import { db } from "./firebase";
+import { supabase } from "./supabase";
 import type {
   AboutPageContent,
   AccreditationPageContent,
@@ -55,76 +42,89 @@ export type {
   SiteSettings,
 };
 
-async function getAll<T>(col: string): Promise<T[]> {
+type Row = { id: string; data: Record<string, unknown> | null };
+
+function fromRow<T>(row: Row): T {
+  return { ...(row.data ?? {}), id: row.id } as T;
+}
+
+/** Rows ordered by the document's `order` field; [] if the read fails. */
+async function getOrdered<T>(table: string): Promise<T[]> {
   try {
     noStore();
-    const snap = await getDocs(collection(db, col));
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() } as T));
+    const { data, error } = await supabase
+      .from(table)
+      .select("id, data")
+      .order("data->order", { ascending: true, nullsFirst: false });
+    if (error) throw error;
+    return (data as Row[]).map((r) => fromRow<T>(r));
   } catch {
     return [];
   }
 }
 
-async function getOrdered<T extends DocumentData>(
-  col: string,
-  field = "order",
-): Promise<T[]> {
-  try {
-    noStore();
-    const q = query(collection(db, col), orderBy(field));
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() } as unknown as T));
-  } catch {
-    const items = await getAll<T & { order?: number }>(col);
-    return items.sort((a, b) => (a.order ?? 999) - (b.order ?? 999)) as T[];
-  }
-}
-
 const SINGLETON_ID = "default";
 
-async function getSingleton<T>(col: string): Promise<T | null> {
+async function getSingleton<T>(table: string): Promise<T | null> {
   try {
     noStore();
-    const named = await getDoc(doc(db, col, SINGLETON_ID));
-    if (named.exists()) {
-      return { id: named.id, ...named.data() } as T;
-    }
-    const snap = await getDocs(collection(db, col));
-    if (snap.empty) return null;
-    const d = snap.docs[0];
-    return { id: d.id, ...d.data() } as T;
+    const { data, error } = await supabase
+      .from(table)
+      .select("id, data")
+      .order("id", { ascending: true })
+      .limit(5);
+    if (error) throw error;
+    const rows = data as Row[];
+    const row = rows.find((r) => r.id === SINGLETON_ID) ?? rows[0];
+    return row ? fromRow<T>(row) : null;
   } catch {
     return null;
   }
 }
 
-export const getSiteSettings = () => getSingleton<SiteSettings>("siteSettings");
+async function getBySlug<T>(table: string, slug: string): Promise<T | null> {
+  try {
+    noStore();
+    const { data, error } = await supabase
+      .from(table)
+      .select("id, data")
+      .eq("data->>slug", slug)
+      .limit(1);
+    if (error) throw error;
+    const row = (data as Row[])[0];
+    return row ? fromRow<T>(row) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const getSiteSettings = () => getSingleton<SiteSettings>("site_settings");
 export const getHomepage = () => getSingleton<HomepageContent>("homepage");
-export const getAboutPage = () => getSingleton<AboutPageContent>("aboutPage");
+export const getAboutPage = () => getSingleton<AboutPageContent>("about_page");
 export const getAccreditationPage = () =>
-  getSingleton<AccreditationPageContent>("accreditationPage");
-export const getCsrPage = () => getSingleton<CsrPageContent>("csrPage");
+  getSingleton<AccreditationPageContent>("accreditation_page");
+export const getCsrPage = () => getSingleton<CsrPageContent>("csr_page");
 export const getBenefitsPage = () =>
-  getSingleton<BenefitsPageContent>("benefitsPage");
+  getSingleton<BenefitsPageContent>("benefits_page");
 export const getResellersPage = () =>
-  getSingleton<ResellersPageContent>("resellersPage");
+  getSingleton<ResellersPageContent>("resellers_page");
 export const getContactPage = () =>
-  getSingleton<ContactPageContent>("contactPage");
+  getSingleton<ContactPageContent>("contact_page");
 export const getPrivacyPage = () =>
-  getSingleton<PrivacyPageContent>("privacyPage");
+  getSingleton<PrivacyPageContent>("privacy_page");
 export const getGalleryPage = () =>
-  getSingleton<GalleryPageContent>("galleryPage");
-export const getBlogPage = () => getSingleton<BlogPageContent>("blogPage");
+  getSingleton<GalleryPageContent>("gallery_page");
+export const getBlogPage = () => getSingleton<BlogPageContent>("blog_page");
 export const getClientelePage = () =>
-  getSingleton<ClientelePageContent>("clientelePage");
+  getSingleton<ClientelePageContent>("clientele_page");
 
 export async function getHeroSlides(): Promise<HeroSlide[]> {
-  const slides = await getOrdered<HeroSlide>("heroSlides");
+  const slides = await getOrdered<HeroSlide>("hero_slides");
   return slides.filter((s) => s.active !== false);
 }
 
 export async function getCsrInitiatives(): Promise<CsrInitiative[]> {
-  const items = await getOrdered<CsrInitiative>("csrInitiatives");
+  const items = await getOrdered<CsrInitiative>("csr_initiatives");
   return items.filter((i) => i.active !== false);
 }
 
@@ -134,48 +134,22 @@ export async function getServices(): Promise<Service[]> {
 }
 
 export async function getServiceBySlug(slug: string): Promise<Service | null> {
-  try {
-    const q = query(
-      collection(db, "services"),
-      where("slug", "==", slug),
-      limit(1),
-    );
-    const snap = await getDocs(q);
-    if (snap.empty) return null;
-    const d = snap.docs[0];
-    const service = { id: d.id, ...d.data() } as Service;
-    if (service.published === false) return null;
-    return service;
-  } catch {
-    return null;
-  }
+  const service = await getBySlug<Service>("services", slug);
+  return service && service.published !== false ? service : null;
 }
 
 export async function getBlogPosts(): Promise<BlogPost[]> {
-  const items = await getOrdered<BlogPost>("blogPosts");
+  const items = await getOrdered<BlogPost>("blog_posts");
   return items.filter((p) => p.published !== false);
 }
 
 export async function getBlogPostBySlug(slug: string): Promise<BlogPost | null> {
-  try {
-    const q = query(
-      collection(db, "blogPosts"),
-      where("slug", "==", slug),
-      limit(1),
-    );
-    const snap = await getDocs(q);
-    if (snap.empty) return null;
-    const d = snap.docs[0];
-    const post = { id: d.id, ...d.data() } as BlogPost;
-    if (post.published === false) return null;
-    return post;
-  } catch {
-    return null;
-  }
+  const post = await getBySlug<BlogPost>("blog_posts", slug);
+  return post && post.published !== false ? post : null;
 }
 
 export async function getGalleryItems(): Promise<GalleryItem[]> {
-  const items = await getOrdered<GalleryItem>("galleryItems");
+  const items = await getOrdered<GalleryItem>("gallery_items");
   return items.filter((i) => i.active !== false);
 }
 
@@ -184,7 +158,18 @@ export async function getClientele(): Promise<ClienteleItem[]> {
   return items.filter((i) => i.active !== false);
 }
 
-export async function submitContactMessage(data: {
+/** Insert a form submission. Visitors may insert but not read back, so the id is made here. */
+async function submit(table: string, data: Record<string, unknown>): Promise<string> {
+  const id = crypto.randomUUID();
+  const clean = JSON.parse(JSON.stringify(data));
+  const { error } = await supabase
+    .from(table)
+    .insert({ id, data: { ...clean, read: false } });
+  if (error) throw new Error(error.message);
+  return id;
+}
+
+export function submitContactMessage(data: {
   name: string;
   email: string;
   phone?: string;
@@ -192,15 +177,10 @@ export async function submitContactMessage(data: {
   message: string;
   source?: string;
 }): Promise<string> {
-  const ref = await addDoc(collection(db, "contactMessages"), {
-    ...data,
-    read: false,
-    createdAt: serverTimestamp(),
-  });
-  return ref.id;
+  return submit("contact_messages", data);
 }
 
-export async function submitResellerApplication(data: {
+export function submitResellerApplication(data: {
   name: string;
   email: string;
   company?: string;
@@ -208,10 +188,5 @@ export async function submitResellerApplication(data: {
   phone?: string;
   message?: string;
 }): Promise<string> {
-  const ref = await addDoc(collection(db, "resellerApplications"), {
-    ...data,
-    read: false,
-    createdAt: serverTimestamp(),
-  });
-  return ref.id;
+  return submit("reseller_applications", data);
 }
