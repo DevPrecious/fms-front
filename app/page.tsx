@@ -3,6 +3,10 @@ import Link from "next/link";
 import HeroSlider from "@/components/hero-slider";
 import ConsultationCta from "@/components/consultation-cta";
 import TestimonialsMarquee from "@/components/testimonials-marquee";
+import {
+  PersonalTrackerSolutionBand,
+  PersonalTrackerSpotlight,
+} from "@/components/personal-tracker-highlights";
 import { getHeroSlides, getHomepage } from "@/lib/cms";
 import type { CSSProperties, ReactNode } from "react";
 import type { HomepageContent, HeroSlide } from "@/lib/cms-types";
@@ -333,6 +337,8 @@ export default async function Home() {
             </div>
           ))}
         </dl>
+
+        <PersonalTrackerSpotlight />
       </section>
 
       {/* ── Solutions ────────────────────────────────────────── */}
@@ -421,6 +427,8 @@ export default async function Home() {
               </div>
             </Link>
           </div>
+
+          <PersonalTrackerSolutionBand />
         </div>
       </section>
 

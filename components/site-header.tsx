@@ -11,6 +11,7 @@ import {
   footerLoginUrl,
   type NavLink,
 } from "./site-data";
+import { PERSONAL_TRACKER_HREF } from "./personal-tracker-data";
 
 function Chevron({ className = "" }: { className?: string }) {
   return (
@@ -77,8 +78,8 @@ export default function SiteHeader({
   const closeMobile = () => setMobileOpen(false);
 
   const navItemClass = isSolid
-    ? "relative flex items-center gap-1 px-3 py-2 text-[13px] font-semibold uppercase tracking-wider text-navy-800 transition-colors hover:text-navy-600 after:absolute after:inset-x-3 after:-bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:bg-brand-500 after:transition-transform after:duration-200 hover:after:scale-x-100"
-    : "relative flex items-center gap-1 px-3 py-2 text-[13px] font-semibold uppercase tracking-wider text-white transition-colors hover:text-brand-400 after:absolute after:inset-x-3 after:-bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:bg-brand-500 after:transition-transform after:duration-200 hover:after:scale-x-100";
+    ? "relative flex items-center gap-1 whitespace-nowrap px-2 py-2 text-[12px] font-semibold uppercase tracking-wide xl:px-3 xl:text-[13px] xl:tracking-wider text-navy-800 transition-colors hover:text-navy-600 after:absolute after:inset-x-2 xl:after:inset-x-3 after:-bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:bg-brand-500 after:transition-transform after:duration-200 hover:after:scale-x-100"
+    : "relative flex items-center gap-1 whitespace-nowrap px-2 py-2 text-[12px] font-semibold uppercase tracking-wide xl:px-3 xl:text-[13px] xl:tracking-wider text-white transition-colors hover:text-brand-400 after:absolute after:inset-x-2 xl:after:inset-x-3 after:-bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:bg-brand-500 after:transition-transform after:duration-200 hover:after:scale-x-100";
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 w-full">
@@ -219,6 +220,16 @@ export default function SiteHeader({
               </div>
             </div>
 
+            <Link href={PERSONAL_TRACKER_HREF} className={navItemClass}>
+              Personal Tracker
+              <span
+                className="ml-0.5 bg-brand-500 px-1 py-px text-[9px] font-bold leading-none tracking-wider text-navy-950"
+                aria-label="new"
+              >
+                NEW
+              </span>
+            </Link>
+
             {primaryLinks.map((link) => (
               <Link key={link.href} href={link.href} className={navItemClass}>
                 {link.label}
@@ -229,9 +240,11 @@ export default function SiteHeader({
           <div className="flex items-center gap-3">
             <Link
               href={contactPageUrl}
-              className="hidden bg-brand-500 px-5 py-2.5 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-400 sm:block"
+              className="hidden whitespace-nowrap bg-brand-500 px-4 py-2.5 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-400 sm:block xl:px-5"
             >
-              Request a Free Quote
+              {/* Shorter label where the desktop nav is tightest (1024–1279px). */}
+              <span className="lg:hidden xl:inline">Request a Free Quote</span>
+              <span className="hidden lg:inline xl:hidden">Free Quote</span>
             </Link>
 
             {/* Mobile menu toggle */}
@@ -316,6 +329,17 @@ export default function SiteHeader({
                 ))}
               </div>
             </details>
+
+            <Link
+              href={PERSONAL_TRACKER_HREF}
+              onClick={closeMobile}
+              className="flex items-center gap-2 px-3 py-3 text-sm font-semibold uppercase tracking-wider text-navy-800 hover:bg-slate-50"
+            >
+              Personal Tracker
+              <span className="bg-brand-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-navy-950">
+                NEW
+              </span>
+            </Link>
 
             {primaryLinks.map((link) => (
               <Link
